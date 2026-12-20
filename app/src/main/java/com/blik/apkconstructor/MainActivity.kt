@@ -410,3 +410,141 @@ private fun GitHubBuildTab(
 private fun parseHexColorOrDefault(hex: String): Color = try {
     Color(android.graphics.Color.parseColor(ProjectGenerator.sanitizeHexColor(hex)))
 } catch (_: Exception) { BgDark }
+
+@Composable
+private fun ProjectSettingsTab(
+    config: ProjectConfig, savedProjects: List<ProjectConfig>,
+    onConfigChange: (ProjectConfig) -> Unit, onSelectProject: (ProjectConfig) -> Unit,
+    onNewProject: () -> Unit, onDeleteProject: (Long) -> Unit,
+    onPickIcon: () -> Unit, onClearIcon: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Проекты (${savedProjects.size})", color = TextMain, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onNewProject) { Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Новый") }
+        }
+        if (savedProjects.isNotEmpty()) {
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (p in savedProjects) {
+                    val active = p.id == config.id
+                    Row(
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                            .background(if (active) Color(0xFF1E3A5F) else CardDark)
+                            .border(1.dp, if (active) AccentBlue else BorderDark, RoundedCornerShape(10.dp))
+                            .clickable { onSelectProject(p) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(p.projectName, color = TextMain, fontSize = 13.sp); Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Default.Delete, null, tint = TextMuted, modifier = Modifier.size(16.dp).clickable { onDeleteProject(p.id) })
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = BorderDark)
+        OutlinedTextField(
+            value = config.projectName,
+            onValueChange = { v ->
+                val clean = ProjectGenerator.sanitizeProjectName(v)
+                onConfigChange(config.copy(projectName = v, repoName = clean, packageName = "com.blik." + clean.lowercase().replace("-", "_")))
+            },
+            label = { Text("Имя проекта / APK") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(value = config.appTitle, onValueChange = { onConfigChange(config.copy(appTitle = it)) }, label = { Text("Название на экране") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = config.packageName, onValueChange = { onConfigChange(config.copy(packageName = it)) }, label = { Text("Package ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = config.versionName, onValueChange = { onConfigChange(config.copy(versionName = it)) }, label = { Text("Версия") }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(value = config.versionCode.toString(), onValueChange = { v -> onConfigChange(config.copy(versionCode = v.filter { it.isDigit() }.toIntOrNull() ?: 1)) }, label = { Text("Code") }, singleLine = true, modifier = Modifier.weight(1f))
+        }
+        OutlinedTextField(value = config.bgColorHex, onValueChange = { onConfigChange(config.copy(bgColorHex = it)) }, label = { Text("Цвет фона (#181C23)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardDark).border(1.dp, BorderDark, RoundedCornerShape(12.dp)).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            val bmp = remember(config.iconBase64) {
+                config.iconBase64?.let { try { val b = Base64.decode(it, Base64.DEFAULT); BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() } catch (_: Exception) { null } }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (bmp != null) Image(bmp, null, Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)))
+                else Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(BgDark), contentAlignment = Alignment.Center) { Icon(Icons.Default.Image, null, tint = AccentBlue) }
+                Spacer(Modifier.width(10.dp))
+                Column { Text("Иконка APK", color = TextMain, fontWeight = FontWeight.Medium); Text(if (bmp != null) "Свой PNG" else "Стандартная", color = TextMuted, fontSize = 12.sp) }
+            }
+            Row { TextButton(onClick = onPickIcon) { Text("Выбрать") }; if (bmp != null) TextButton(onClick = onClearIcon) { Text("Сброс") } }
+        }
+        SettingSwitchRow("Иммерсивный экран", "Скрыть системные бары + imePadding", config.immersiveMode) { onConfigChange(config.copy(immersiveMode = it)) }
+        SettingSwitchRow("JS-мост (SharedState + httpFetch)", "SQLite-хранилище, обход CORS, blob:", config.enableJsBridge) { onConfigChange(config.copy(enableJsBridge = it)) }
+        SettingSwitchRow("Вход по биометрии", "BiometricPrompt при старте", config.enableBiometric) { onConfigChange(config.copy(enableBiometric = it)) }
+    }
+}
+
+@Composable
+private fun SettingSwitchRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardDark).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = TextMuted, fontSize = 11.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun GitHubBuildTab(
+    config: ProjectConfig, ghToken: String, createRepoIfMissing: Boolean, isPushing: Boolean,
+    logs: List<String>, actionsUrl: String?, workflowRuns: List<WorkflowRunInfo>,
+    onConfigChange: (ProjectConfig) -> Unit, onTokenChange: (String) -> Unit,
+    onCreateRepoToggle: (Boolean) -> Unit, onBuildAndPush: () -> Unit,
+    onRefreshRuns: () -> Unit, onExportZip: () -> Unit, onOpenUrl: (String) -> Unit
+) {
+    var showToken by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedTextField(value = config.ghUser, onValueChange = { onConfigChange(config.copy(ghUser = it)) }, label = { Text("GitHub Пользователь") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = config.repoName, onValueChange = { onConfigChange(config.copy(repoName = it)) }, label = { Text("Репозиторий (main)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            value = ghToken, onValueChange = onTokenChange, label = { Text("GitHub PAT токен") }, singleLine = true,
+            visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = { IconButton(onClick = { showToken = !showToken }) { Icon(if (showToken) Icons.Default.VisibilityOff else Icons.Default.Visibility, null) } },
+            modifier = Modifier.fillMaxWidth()
+        )
+        SettingSwitchRow("Создать репозиторий автоматически", "Если его ещё нет на GitHub", createRepoIfMissing, onCreateRepoToggle)
+        Button(
+            onClick = onBuildAndPush, enabled = !isPushing, modifier = Modifier.fillMaxWidth().height(50.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = AccentBlue, contentColor = Color(0xFF0B1120))
+        ) {
+            if (isPushing) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color(0xFF0B1120)); Spacer(Modifier.width(8.dp)); Text("Отправка...", fontWeight = FontWeight.Bold) }
+            else { Icon(Icons.Default.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text("Преобразовать и на GitHub", fontWeight = FontWeight.Bold) }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onRefreshRuns, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Статус", fontSize = 13.sp) }
+            OutlinedButton(onClick = onExportZip, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Archive, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("ZIP", fontSize = 13.sp) }
+        }
+        if (actionsUrl != null) {
+            Button(onClick = { onOpenUrl(actionsUrl) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White)) {
+                Icon(Icons.Default.CheckCircle, null); Spacer(Modifier.width(8.dp)); Text("Открыть Actions (скачать APK)")
+            }
+        }
+        for (run in workflowRuns) {
+            val st = if (run.status != "completed") run.status else if (run.conclusion == "success") "Готово (APK)" else (run.conclusion ?: run.status)
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(CardDark).border(1.dp, BorderDark, RoundedCornerShape(10.dp))
+                    .clickable { if (run.htmlUrl.isNotEmpty()) onOpenUrl(run.htmlUrl) }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f)) { Text(run.name, color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold); Text(st, color = AccentBlue, fontSize = 12.sp) }
+                Text("Открыть", color = AccentBlue, fontSize = 12.sp)
+            }
+        }
+        if (logs.isNotEmpty()) {
+            Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF0F172A)).border(1.dp, BorderDark, RoundedCornerShape(10.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                for (line in logs) Text(line, color = Color(0xFFA7F3D0), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+private fun parseHexColorOrDefault(hex: String): Color = try {
+    Color(android.graphics.Color.parseColor(ProjectGenerator.sanitizeHexColor(hex)))
+} catch (_: Exception) { BgDark }
