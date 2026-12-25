@@ -3,6 +3,16 @@ package com.blik.apkconstructor
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class VisualBlock(
+    val id: String,
+    val type: String,
+    val title: String,
+    val body: String = "",
+    val action: String = "",
+    val colorHex: String = "#38BDF8"
+)
+
+@Serializable
 data class ProjectConfig(
     val id: Long = 0L,
     val projectName: String = "MyHtmlApp",
@@ -19,10 +29,27 @@ data class ProjectConfig(
     val enableBiometric: Boolean = false,
     val htmlContent: String = StarterTemplates.DEFAULT_HTML,
     val iconBase64: String? = null,
+    val editorMode: String = "html",
+    val visualBlocksJson: String = StarterTemplates.DEFAULT_BLOCKS_JSON,
+    val assetsZipPath: String? = null,
+    val orientationMode: String = "auto",
+    val keepScreenOn: Boolean = false,
+    val autoIncrementVersion: Boolean = true,
+    val permCamera: Boolean = false,
+    val permLocation: Boolean = false,
+    val permAudio: Boolean = false,
     val updatedAt: Long = System.currentTimeMillis()
 )
 
 data class HtmlBlockSnippet(val title: String, val html: String)
+
+data class TokenCheckInfo(
+    val login: String,
+    val scopes: String,
+    val hasRepoScope: Boolean,
+    val hasWorkflowScope: Boolean,
+    val isFineGrained: Boolean
+)
 
 @Serializable
 data class WorkflowRunInfo(
@@ -35,6 +62,8 @@ data class WorkflowRunInfo(
 )
 
 object StarterTemplates {
+    const val DEFAULT_BLOCKS_JSON = """[{"id":"b1","type":"header","title":"Моё приложение","body":"Собрано из готовых блоков","action":"","colorHex":"#38BDF8"},{"id":"b2","type":"counter","title":"Счётчик в SQLite","body":"demo_cnt","action":"","colorHex":"#38BDF8"},{"id":"b3","type":"button","title":"Вибрация и Тост","body":"Привет из блока!","action":"vibrate_toast","colorHex":"#34D399"}]"""
+
     val DEFAULT_HTML = """<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -57,7 +86,7 @@ object StarterTemplates {
   <div class="wrap">
     <div class="card">
       <h1>HTML -> Kotlin APK</h1>
-      <p>Нативный SQLite SharedState, httpFetch без CORS и сохранение файлов.</p>
+      <p>SQLite SharedState, httpFetch без CORS, выбор файлов, вибрация и шаринг.</p>
     </div>
     <div class="card">
       <button onclick="incCounter()">Счётчик в SQLite: <span id="cnt">0</span></button>
@@ -78,6 +107,7 @@ object StarterTemplates {
     function incCounter() {
       var st = getState(); st.count = (st.count || 0) + 1;
       saveState(st); render();
+      if (window.AndroidBridge) window.AndroidBridge.vibrate(40);
       document.getElementById('out').textContent = 'SQLite: ' + JSON.stringify(st);
     }
     function exportBackup() {
@@ -94,8 +124,8 @@ object StarterTemplates {
 
     val BLOCKS = listOf(
         HtmlBlockSnippet("+ Карточка", """<div style="background:#222834;border:1px solid #30394A;border-radius:14px;padding:16px;margin:12px 0;"><h2 style="color:#38BDF8;font-size:18px;margin-bottom:6px;">Заголовок</h2><p style="color:#CBD5E1;font-size:14px;">Текст блока</p></div>"""),
-        HtmlBlockSnippet("+ Кнопка", """<button onclick="alert('Нажато!')" style="width:100%;padding:14px;border:none;border-radius:12px;background:#38BDF8;color:#0F172A;font-weight:700;font-size:15px;margin:8px 0;">Действие</button>"""),
-        HtmlBlockSnippet("+ Поле ввода", """<input id="field1" type="text" placeholder="Введите текст..." style="width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0F172A;color:#F8FAFC;font-size:15px;margin:8px 0;" />"""),
+        HtmlBlockSnippet("+ Кнопка", """<button onclick="if(window.AndroidBridge){window.AndroidBridge.vibrate(40);window.AndroidBridge.showToast('Нажато!');}" style="width:100%;padding:14px;border:none;border-radius:12px;background:#38BDF8;color:#0F172A;font-weight:700;font-size:15px;margin:8px 0;">Действие</button>"""),
+        HtmlBlockSnippet("+ Файл/Фото", """<input type="file" onchange="if(this.files[0]&&window.AndroidBridge)window.AndroidBridge.showToast('Файл: '+this.files[0].name)" style="color:#EEF2F7;margin:8px 0;" />"""),
         HtmlBlockSnippet("+ SharedState", """<script>
 function saveData(k, obj) { if (window.SharedState) window.SharedState.set(k, obj); }
 function loadData(k) { return window.SharedState ? window.SharedState.get(k) : null; }
